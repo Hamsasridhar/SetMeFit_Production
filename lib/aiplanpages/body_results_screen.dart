@@ -199,6 +199,7 @@ class _BodyResultsScreenState extends State<BodyResultsScreen>
                 gradient: RadialGradient(center: Alignment.center, radius: 1.5, colors: [Colors.grey.shade900, Colors.black]),
               ),
               child: SafeArea(
+                bottom: false,
                 child: _isLoading
                     ? const Center(child: CircularProgressIndicator(color: Colors.orange))
                     : SingleChildScrollView(
@@ -288,6 +289,7 @@ class _BodyResultsScreenState extends State<BodyResultsScreen>
                           ),
                         ),
                       ],
+                      const SizedBox(height: 100),
                     ],
                   ),
                 ),
