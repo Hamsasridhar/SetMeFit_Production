@@ -1,11 +1,13 @@
 import 'dart:typed_data';
 import 'package:flutter/material.dart';
+import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:image_picker/image_picker.dart';
 import 'package:flutter/cupertino.dart';
-import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'dart:ui';
 import '../login/login_page.dart';
+import '../providers/health_score_engine.dart';
 import '../providers/profile_provider.dart';
+import '../services/biometric_auth_service.dart';
 import 'package:supabase_flutter/supabase_flutter.dart';
 
 void main() {
@@ -140,9 +142,15 @@ class _UserProfilePageState extends ConsumerState<UserProfilePage> with TickerPr
 
   bool _showRocketOverlay = false;
 
+  BiometricAvailability _biometricAvailability =
+      BiometricAvailability.unavailable;
+  bool _biometricEnabled = false;
+  bool _biometricBusy = false;
+
   @override
   void initState() {
     super.initState();
+    _loadBiometricStatus();
     _rocketController = AnimationController(
       vsync: this,
       duration: const Duration(milliseconds: 3000),
@@ -752,10 +760,16 @@ class _UserProfilePageState extends ConsumerState<UserProfilePage> with TickerPr
                   _showAvatarSelector();
                 }),
                 const Divider(color: Colors.white10, height: 20),
+                _buildMenuItem(Icons.security, "SECURITY & PRIVACY", null, () {
+                  Navigator.pop(context);
+                  _showSecurityPrivacyDialog();
+                }),
+                const Divider(color: Colors.white10, height: 20),
                 _buildMenuItem(Icons.logout, "LOGOUT", Colors.red, () async {
                   Navigator.pop(context);
 
                   try {
+                    await ref.read(biometricAuthServiceProvider).onUserLogout();
                     await Supabase.instance.client.auth.signOut();
                     ScaffoldMessenger.of(context).showSnackBar(
                       const SnackBar(
@@ -860,7 +874,14 @@ class _UserProfilePageState extends ConsumerState<UserProfilePage> with TickerPr
     final userBMI = (profile?['bmi'] is num)
         ? (profile!['bmi'] as num).toDouble()
         : double.tryParse(profile?['bmi']?.toString() ?? '') ?? 0.0;
-    final healthScore = profile?['health_score']?.toString() ?? '0';
+    final String storedHealthScore = profile?['health_score']?.toString() ?? '0';
+    final String healthScore = ref.watch(finalScoreProvider).maybeWhen(
+          data: (s) {
+            if (s != null) return s.round().toString();
+            return storedHealthScore == '0' ? '--' : storedHealthScore;
+          },
+          orElse: () => storedHealthScore == '0' ? '--' : storedHealthScore,
+        );
 
     return Column(
       crossAxisAlignment: CrossAxisAlignment.start,
@@ -874,10 +895,8 @@ class _UserProfilePageState extends ConsumerState<UserProfilePage> with TickerPr
           builder: (context, constraints) {
             final cardWidth = constraints.maxWidth;
             final textScale = (MediaQuery.textScalerOf(context).scale(14.0) / 14.0).clamp(1.0, 2.5);
-            final effectiveWidth = cardWidth / textScale;
-            // Keep centered avatar + 2-column layout across phone widths; use side-by-side only on tablet/wide viewports.
-            final isPhoneOrCompact = cardWidth < 460 || effectiveWidth < 420;
             final horizontalPad = cardWidth < 335 ? 16.0 : 20.0;
+            final colSpacing = cardWidth < 335 ? 12.0 : 16.0;
 
             return Container(
               width: double.infinity,
@@ -891,75 +910,68 @@ class _UserProfilePageState extends ConsumerState<UserProfilePage> with TickerPr
                 builder: (context, innerConstraints) {
                   final innerWidth = innerConstraints.maxWidth;
                   final innerEffectiveWidth = innerWidth / textScale;
+                  final colWidth = ((innerWidth - colSpacing) / 2).clamp(90.0, double.infinity);
+                  final avatarSize = (colWidth * 0.68).clamp(68.0, 88.0);
+                  final stackTopSection = innerEffectiveWidth < 160;
+
                   final metricItems = [
                     _buildInfoField("Age", userAge),
                     _buildInfoField("Gender", userGender),
                     _buildInfoField("Height", "$userHeight cm"),
                     _buildInfoField("Weight", "$userWeight Kg"),
+                    _buildInfoField("BMI", userBMI.toStringAsFixed(1)),
+                    _buildInfoField("Goal", userGoal, isHighlighted: true),
                   ];
 
-                  if (isPhoneOrCompact) {
-                    return Column(
-                      mainAxisSize: MainAxisSize.min,
-                      crossAxisAlignment: CrossAxisAlignment.stretch,
-                      children: [
+                  return Column(
+                    mainAxisSize: MainAxisSize.min,
+                    crossAxisAlignment: CrossAxisAlignment.stretch,
+                    children: [
+                      if (stackTopSection) ...[
                         Center(
                           child: _buildAgentAvatar(
                             fullName,
-                            avatarSize: 80,
+                            avatarSize: avatarSize,
                             maxLabelWidth: innerWidth,
                           ),
                         ),
-                        const SizedBox(height: 18),
-                        _buildResponsiveInfoGrid(items: metricItems, columns: 2),
-                        const SizedBox(height: 18),
-                        _buildSummaryMetricsSection(
-                          bmi: userBMI.toStringAsFixed(1),
-                          goal: userGoal,
-                          healthScore: healthScore,
-                          effectiveWidth: innerEffectiveWidth,
+                        const SizedBox(height: 16),
+                        Center(
+                          child: _buildHealthScoreBadge(
+                            healthScore,
+                            maxWidth: innerWidth,
+                          ),
                         ),
-                      ],
-                    );
-                  }
-
-                  final avatarColumnWidth = 116.0;
-                  final avatarSize = 88.0;
-                  final gap = 24.0;
-                  final rightWidth = (innerWidth - avatarColumnWidth - gap).clamp(120.0, double.infinity);
-                  final rightEffectiveWidth = rightWidth / textScale;
-                  final gridColumns = rightEffectiveWidth >= 290 ? 4 : 2;
-
-                  return Row(
-                    crossAxisAlignment: CrossAxisAlignment.center,
-                    children: [
-                      ConstrainedBox(
-                        constraints: BoxConstraints(maxWidth: avatarColumnWidth),
-                        child: _buildAgentAvatar(
-                          fullName,
-                          avatarSize: avatarSize,
-                          maxLabelWidth: avatarColumnWidth,
-                        ),
-                      ),
-                      SizedBox(width: gap),
-                      Expanded(
-                        child: Column(
-                          mainAxisSize: MainAxisSize.min,
-                          crossAxisAlignment: CrossAxisAlignment.stretch,
+                      ] else
+                        Row(
+                          crossAxisAlignment: CrossAxisAlignment.center,
                           children: [
-                            _buildResponsiveInfoGrid(
-                              items: metricItems,
-                              columns: gridColumns,
+                            Expanded(
+                              child: Center(
+                                child: _buildAgentAvatar(
+                                  fullName,
+                                  avatarSize: avatarSize,
+                                  maxLabelWidth: colWidth,
+                                ),
+                              ),
                             ),
-                            const SizedBox(height: 16),
-                            _buildSummaryMetricsSection(
-                              bmi: userBMI.toStringAsFixed(1),
-                              goal: userGoal,
-                              healthScore: healthScore,
-                              effectiveWidth: rightEffectiveWidth,
+                            SizedBox(width: colSpacing),
+                            Expanded(
+                              child: Center(
+                                child: _buildHealthScoreBadge(
+                                  healthScore,
+                                  maxWidth: colWidth,
+                                ),
+                              ),
                             ),
                           ],
                         ),
+                      const SizedBox(height: 20),
+                      _buildResponsiveInfoGrid(
+                        items: metricItems,
+                        columns: 2,
+                        horizontalSpacing: colSpacing,
+                        verticalSpacing: 16,
                       ),
                     ],
                   );
@@ -1057,60 +1069,12 @@ class _UserProfilePageState extends ConsumerState<UserProfilePage> with TickerPr
     );
   }
 
-  Widget _buildSummaryMetricsSection({
-    required String bmi,
-    required String goal,
-    required String healthScore,
-    required double effectiveWidth,
+  Widget _buildHealthScoreBadge(
+    String healthScore, {
+    double maxWidth = 140,
   }) {
-    if (effectiveWidth >= 255) {
-      return Row(
-        crossAxisAlignment: CrossAxisAlignment.center,
-        children: [
-          Expanded(
-            child: Row(
-              crossAxisAlignment: CrossAxisAlignment.start,
-              children: [
-                Flexible(
-                  flex: 2,
-                  fit: FlexFit.loose,
-                  child: _buildInfoField("BMI", bmi),
-                ),
-                const SizedBox(width: 14),
-                Expanded(
-                  flex: 5,
-                  child: _buildInfoField("Goal", goal, isHighlighted: true),
-                ),
-              ],
-            ),
-          ),
-          const SizedBox(width: 12),
-          _buildHealthScoreBadge(healthScore),
-        ],
-      );
-    }
-
-    return Column(
-      mainAxisSize: MainAxisSize.min,
-      crossAxisAlignment: CrossAxisAlignment.center,
-      children: [
-        Row(
-          crossAxisAlignment: CrossAxisAlignment.start,
-          children: [
-            Expanded(flex: 1, child: _buildInfoField("BMI", bmi)),
-            const SizedBox(width: 12),
-            Expanded(flex: 2, child: _buildInfoField("Goal", goal, isHighlighted: true)),
-          ],
-        ),
-        const SizedBox(height: 16),
-        _buildHealthScoreBadge(healthScore),
-      ],
-    );
-  }
-
-  Widget _buildHealthScoreBadge(String healthScore) {
     return ConstrainedBox(
-      constraints: const BoxConstraints(minWidth: 88),
+      constraints: BoxConstraints(minWidth: 84, maxWidth: maxWidth),
       child: Column(
         mainAxisSize: MainAxisSize.min,
         crossAxisAlignment: CrossAxisAlignment.center,
@@ -1118,6 +1082,7 @@ class _UserProfilePageState extends ConsumerState<UserProfilePage> with TickerPr
           const Text(
             "HEALTH SCORE",
             textAlign: TextAlign.center,
+            softWrap: true,
             style: TextStyle(
               color: Colors.cyanAccent,
               fontSize: 9,
@@ -1451,13 +1416,205 @@ class _UserProfilePageState extends ConsumerState<UserProfilePage> with TickerPr
     return ListTile(dense: true, leading: Icon(icon, color: color, size: 20), title: Text(label, style: const TextStyle(color: Colors.white, fontSize: 11)), onTap: onTap);
   }
 
+  Future<void> _loadBiometricStatus() async {
+    final service = ref.read(biometricAuthServiceProvider);
+    final availability = await service.checkBiometricAvailability();
+    final enabled = await service.isEnabledForCurrentUser();
+    if (!mounted) return;
+    setState(() {
+      _biometricAvailability = availability;
+      _biometricEnabled = enabled;
+    });
+  }
+
+  Future<void> _toggleFingerprintAuth(
+    bool enable, {
+    StateSetter? dialogSetState,
+  }) async {
+    if (_biometricBusy) return;
+    final service = ref.read(biometricAuthServiceProvider);
+
+    void updateBusy(bool busy) {
+      if (mounted) setState(() => _biometricBusy = busy);
+      dialogSetState?.call(() {});
+    }
+
+    updateBusy(true);
+    try {
+      if (!enable) {
+        await service.disableForCurrentUser();
+        final availability = await service.checkBiometricAvailability();
+        if (!mounted) return;
+        setState(() {
+          _biometricEnabled = false;
+          _biometricAvailability = availability;
+        });
+        dialogSetState?.call(() {});
+        ScaffoldMessenger.of(context).showSnackBar(
+          const SnackBar(
+            content: Text("Fingerprint authentication disabled."),
+            behavior: SnackBarBehavior.floating,
+          ),
+        );
+        return;
+      }
+
+      final outcome = await service.enableForCurrentUser();
+      final availability = await service.checkBiometricAvailability();
+      if (!mounted) return;
+
+      setState(() {
+        _biometricAvailability = availability;
+        _biometricEnabled = outcome.isSuccess;
+      });
+      dialogSetState?.call(() {});
+
+      ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(
+          content: Text(
+            outcome.isSuccess
+                ? "Fingerprint authentication enabled."
+                : outcome.message,
+            style: TextStyle(
+              color: outcome.isSuccess ? Colors.black : Colors.white,
+              fontWeight: FontWeight.w600,
+            ),
+          ),
+          backgroundColor:
+              outcome.isSuccess ? Colors.cyanAccent : Colors.redAccent,
+          behavior: SnackBarBehavior.floating,
+        ),
+      );
+    } finally {
+      updateBusy(false);
+    }
+  }
+
+  void _showSecurityPrivacyDialog() {
+    _loadBiometricStatus();
+    _showNeonDialog(
+      title: "SECURITY & PRIVACY",
+      width: 420,
+      content: StatefulBuilder(
+        builder: (context, setDialogState) {
+          return _buildSecurityPrivacyCard(dialogSetState: setDialogState);
+        },
+      ),
+      actions: [
+        TextButton(
+          onPressed: () => Navigator.pop(context),
+          child: const Text("CLOSE"),
+        ),
+      ],
+    );
+  }
+
+  Widget _buildSecurityPrivacySection() {
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      children: [
+        _buildHeaderRow("SECURITY & PRIVACY", Icons.shield_outlined, null),
+        const SizedBox(height: 12),
+        _buildSecurityPrivacyCard(),
+      ],
+    );
+  }
+
+  Widget _buildSecurityPrivacyCard({StateSetter? dialogSetState}) {
+    final service = ref.read(biometricAuthServiceProvider);
+    final statusText = service.availabilityDescription(_biometricAvailability);
+    final isAvailable =
+        _biometricAvailability == BiometricAvailability.available;
+
+    return Container(
+      width: double.infinity,
+      padding: const EdgeInsets.symmetric(horizontal: 18, vertical: 16),
+      decoration: BoxDecoration(
+        color: Colors.white.withOpacity(0.03),
+        borderRadius: BorderRadius.circular(16),
+        border: Border.all(
+          color: Colors.cyanAccent.withOpacity(0.25),
+          width: 1.2,
+        ),
+      ),
+      child: Row(
+        crossAxisAlignment: CrossAxisAlignment.center,
+        children: [
+          Container(
+            padding: const EdgeInsets.all(10),
+            decoration: BoxDecoration(
+              shape: BoxShape.circle,
+              color: Colors.cyanAccent.withOpacity(0.1),
+              border: Border.all(color: Colors.cyanAccent.withOpacity(0.35)),
+            ),
+            child: const Icon(
+              Icons.fingerprint,
+              color: Colors.cyanAccent,
+              size: 24,
+            ),
+          ),
+          const SizedBox(width: 14),
+          Expanded(
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              mainAxisSize: MainAxisSize.min,
+              children: [
+                const Text(
+                  "Fingerprint Authentication",
+                  style: TextStyle(
+                    color: Colors.white,
+                    fontSize: 13,
+                    fontWeight: FontWeight.bold,
+                    letterSpacing: 0.6,
+                  ),
+                ),
+                const SizedBox(height: 4),
+                Text(
+                  statusText,
+                  style: TextStyle(
+                    color: isAvailable ? Colors.greenAccent : Colors.amberAccent,
+                    fontSize: 11,
+                  ),
+                ),
+              ],
+            ),
+          ),
+          const SizedBox(width: 8),
+          _biometricBusy
+              ? const SizedBox(
+                  width: 24,
+                  height: 24,
+                  child: CircularProgressIndicator(
+                    strokeWidth: 2,
+                    color: Colors.cyanAccent,
+                  ),
+                )
+              : Switch(
+                  value: _biometricEnabled,
+                  activeThumbColor: Colors.cyanAccent,
+                  onChanged: (val) => _toggleFingerprintAuth(
+                    val,
+                    dialogSetState: dialogSetState,
+                  ),
+                ),
+        ],
+      ),
+    );
+  }
+
   @override
   Widget build(BuildContext context) {
+    ref.listen<AsyncValue<String?>>(authUserIdProvider, (_, next) {
+      if (!next.isLoading) {
+        _loadBiometricStatus();
+      }
+    });
     final profileAsync = ref.watch(userProfileProvider);
     final profile = profileAsync.valueOrNull;
     final displayNickname = _resolveDisplayNickname(profile);
 
     return SafeArea(
+      bottom: false,
       child: Container(
         color: const Color(0xFF010101), // Background color moved here
         child: Stack(
@@ -1475,6 +1632,8 @@ class _UserProfilePageState extends ConsumerState<UserProfilePage> with TickerPr
                         _buildGlassPanel(userBio),
                         const SizedBox(height: 35),
                         _buildAgentIdSection(profile),
+                        const SizedBox(height: 35),
+                        _buildSecurityPrivacySection(),
                         const SizedBox(height: 35),
                         _buildHeaderRow("ACTIVE_PROTOCOLS", Icons.hub, _manageAchievements),
                         _buildAchievementRow(),
