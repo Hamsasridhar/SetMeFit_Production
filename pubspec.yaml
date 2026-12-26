@@ -55,7 +55,6 @@ dependencies:
   lucide_icons: ^0.257.0
   flutter_staggered_animations: ^1.1.1
   path_provider: ^2.1.1
-  video_player: ^2.8.1
   geolocator: ^10.1.0
   audioplayers: ^6.8.1
   lottie: ^2.7.0
@@ -117,15 +116,8 @@ flutter:
     - assets/images/goal_lose.png
     - assets/images/goal_muscle.png
     - assets/images/zen_bg.png
-    - assets/videos/vitals.mp4
-    - assets/videos/workout.mp4
-    - assets/videos/step2.mp4
-    - assets/videos/sports.mp4
-    - assets/videos/sugarlevel.mp4
-    - assets/videos/gastric.mp4
-    - assets/videos/diet_bg.mp4
-    - assets/videos/wellbeing_bg.mp4
-    - assets/videos/tongue.mp4
+    - assets/images/zain_mascot.png
+    - assets/images/onboarding/
     - assets/audio/calm_zen_bg.mp3
     - assets/weight_lossgirls.png
     - assets/muscle_buildgirls.png

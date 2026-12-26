@@ -6,7 +6,7 @@ import 'pages/home_page.dart';
 import 'providers/home_provider.dart';
 import 'pages/user_profile.dart';
 import 'pages/calculator_ui.dart';
-import 'aiplanpages/body_results_screen.dart';
+import 'aiplanpages/zain_welcome_screen.dart';
 import 'features/flashfit/presentation/flashfit_home_screen.dart';
 import 'services/biometric_auth_service.dart';
 
@@ -14,17 +14,14 @@ class MainPage extends ConsumerStatefulWidget {
   final int initialIndex;
   final bool lockOnOpen;
 
-  const MainPage({
-    super.key,
-    this.initialIndex = 0,
-    this.lockOnOpen = false,
-  });
+  const MainPage({super.key, this.initialIndex = 0, this.lockOnOpen = false});
 
   @override
   ConsumerState<MainPage> createState() => _MainPageState();
 }
 
-class _MainPageState extends ConsumerState<MainPage> with WidgetsBindingObserver {
+class _MainPageState extends ConsumerState<MainPage>
+    with WidgetsBindingObserver {
   late int _selectedIndex;
   bool _wasPausedInBackground = false;
   late bool _biometricLocked;
@@ -135,13 +132,14 @@ class _MainPageState extends ConsumerState<MainPage> with WidgetsBindingObserver
 
   final List<Widget> _pages = [
     HomePage(),
-    BodyResultsScreen(),
+    const AiPlanTabEntry(),
     const FlashFitHomeScreen(),
     CalculatorHome(),
     UserProfilePage(),
   ];
 
   void _onItemTapped(int index) {
+    if (_selectedIndex == index) return;
     setState(() => _selectedIndex = index);
 
     if (index == 0) {
@@ -175,8 +173,7 @@ class _MainPageState extends ConsumerState<MainPage> with WidgetsBindingObserver
               isSelected
                   ? Icon(icon, color: Colors.white, size: 22)
                   : ShaderMask(
-                      shaderCallback: (bounds) =>
-                          gradient.createShader(bounds),
+                      shaderCallback: (bounds) => gradient.createShader(bounds),
                       child: Icon(icon, color: Colors.white, size: 22),
                     ),
               const SizedBox(height: 3),
@@ -236,10 +233,7 @@ class _MainPageState extends ConsumerState<MainPage> with WidgetsBindingObserver
                 decoration: BoxDecoration(
                   gradient: isSelected
                       ? const LinearGradient(
-                          colors: [
-                            Color(0xFF00E5FF),
-                            Color(0xFF6366F1),
-                          ],
+                          colors: [Color(0xFF00E5FF), Color(0xFF6366F1)],
                         )
                       : LinearGradient(
                           colors: [
@@ -272,7 +266,9 @@ class _MainPageState extends ConsumerState<MainPage> with WidgetsBindingObserver
                       Icon(
                         Icons.bolt_rounded,
                         size: 15,
-                        color: isSelected ? Colors.black : const Color(0xFF00E5FF),
+                        color: isSelected
+                            ? Colors.black
+                            : const Color(0xFF00E5FF),
                       ),
                       const SizedBox(width: 2),
                       Text(
@@ -316,53 +312,50 @@ class _MainPageState extends ConsumerState<MainPage> with WidgetsBindingObserver
           backgroundColor: Colors.black,
           body: _pages[_selectedIndex],
           bottomNavigationBar: Container(
-        decoration: BoxDecoration(
-          color: const Color(0xFF0A0A10),
-          border: Border(
-            top: BorderSide(
-              color: Colors.white.withOpacity(0.08),
-              width: 0.8,
+            decoration: BoxDecoration(
+              color: const Color(0xFF0A0A10),
+              border: Border(
+                top: BorderSide(
+                  color: Colors.white.withOpacity(0.08),
+                  width: 0.8,
+                ),
+              ),
             ),
-          ),
-        ),
-        child: SafeArea(
-          top: false,
-          child: ConstrainedBox(
-            constraints: const BoxConstraints(minHeight: 60),
-            child: Padding(
-              padding: const EdgeInsets.symmetric(horizontal: 4, vertical: 2),
-              child: Row(
-                crossAxisAlignment: CrossAxisAlignment.center,
-                children: [
-                  _buildNavItem(
-                    icon: Icons.home,
-                    label: "Home",
-                    index: 0,
+            child: SafeArea(
+              top: false,
+              child: ConstrainedBox(
+                constraints: const BoxConstraints(minHeight: 60),
+                child: Padding(
+                  padding: const EdgeInsets.symmetric(
+                    horizontal: 4,
+                    vertical: 2,
                   ),
-                  _buildNavItem(
-                    icon: Icons.queue_play_next_sharp,
-                    label: "AI Plan",
-                    index: 1,
+                  child: Row(
+                    crossAxisAlignment: CrossAxisAlignment.center,
+                    children: [
+                      _buildNavItem(icon: Icons.home, label: "Home", index: 0),
+                      _buildNavItem(
+                        icon: Icons.queue_play_next_sharp,
+                        label: "AI Plan",
+                        index: 1,
+                      ),
+                      _buildHighlightedNavItem(index: 2),
+                      _buildNavItem(
+                        icon: Icons.calculate,
+                        label: "Calculator",
+                        index: 3,
+                      ),
+                      _buildNavItem(
+                        icon: Icons.badge_outlined,
+                        label: "Profile",
+                        index: 4,
+                      ),
+                    ],
                   ),
-                  _buildHighlightedNavItem(
-                    index: 2,
-                  ),
-                  _buildNavItem(
-                    icon: Icons.calculate,
-                    label: "Calculator",
-                    index: 3,
-                  ),
-                  _buildNavItem(
-                    icon: Icons.badge_outlined,
-                    label: "Profile",
-                    index: 4,
-                  ),
-                ],
+                ),
               ),
             ),
           ),
-        ),
-      ),
         ),
         if (_biometricLocked)
           Positioned.fill(
@@ -412,8 +405,9 @@ class _MainPageState extends ConsumerState<MainPage> with WidgetsBindingObserver
                       ),
                       const SizedBox(height: 28),
                       ElevatedButton.icon(
-                        onPressed:
-                            _unlockInProgress ? null : _attemptBiometricUnlock,
+                        onPressed: _unlockInProgress
+                            ? null
+                            : _attemptBiometricUnlock,
                         style: ElevatedButton.styleFrom(
                           backgroundColor: const Color(0xFF00E5FF),
                           foregroundColor: Colors.black,
@@ -442,8 +436,9 @@ class _MainPageState extends ConsumerState<MainPage> with WidgetsBindingObserver
                       ),
                       const SizedBox(height: 12),
                       TextButton(
-                        onPressed:
-                            _unlockInProgress ? null : _switchToManualLogin,
+                        onPressed: _unlockInProgress
+                            ? null
+                            : _switchToManualLogin,
                         child: const Text(
                           "Use Normal Login",
                           style: TextStyle(color: Colors.white70),
