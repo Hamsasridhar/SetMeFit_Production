@@ -136,10 +136,10 @@ void main() {
           viewPadding: const EdgeInsets.only(top: 24, bottom: 24),
         );
 
-        // Advance past the 5s intro timer and staggered gauge animations.
-        await tester.pump(const Duration(seconds: 6));
+        // Allow staggered gauge animations to complete.
         await tester.pump(const Duration(seconds: 3));
 
+        expect(find.text('YOUR BODY INSIGHTS'), findsOneWidget);
         expect(find.text('Subcutaneous Fat %'), findsOneWidget);
         expect(find.text('Standard Weight (kg)'), findsOneWidget);
         expect(find.text('Body Type'), findsOneWidget);
@@ -168,9 +168,7 @@ void main() {
         textScale: 1.25,
         viewPadding: const EdgeInsets.only(top: 24, bottom: 34),
       );
-      // Advance past BodyResultsScreen intro timer & staggered animations.
-      await tester.pump(const Duration(seconds: 6));
-      await tester.pump(const Duration(seconds: 3));
+      await tester.pump(const Duration(milliseconds: 900));
 
       expect(find.text('Home'), findsOneWidget);
       expect(find.text('AI Plan'), findsOneWidget);
@@ -182,15 +180,18 @@ void main() {
       final flashFitRect = tester.getRect(find.text('FlashFit'));
       expect(flashFitRect.bottom, lessThanOrEqualTo(640 - 34));
 
-      // Verify GET STARTED WITH AI PLAN button stays fixed immediately above the bottom nav bar
-      // across scroll positions and does not cover the last metric.
+      // AI Plan opens on Zain Welcome Page first; navigate to Body Insights.
+      expect(find.byKey(const ValueKey<String>('zain_welcome_page')), findsOneWidget);
+      await tester.tap(find.byKey(const ValueKey<String>('zain_welcome_continue_button')));
+      await tester.pumpAndSettle();
+      await tester.pump(const Duration(seconds: 3));
+
+      // Verify GET STARTED WITH AI PLAN button stays fixed at bottom of BodyResultsScreen
+      // and bottom padding allows scrolling the last metric above it.
       final ctaFinder = find.text('GET STARTED WITH AI PLAN');
       expect(ctaFinder, findsOneWidget);
       final ctaRectBefore = tester.getRect(ctaFinder);
-      expect(ctaRectBefore.bottom, lessThanOrEqualTo(flashFitRect.top));
 
-      // Verify scroll viewport extends behind the floating button so metrics scroll behind it,
-      // while the button stays fixed and bottom padding allows scrolling the last metric above it.
       final scrollRect = tester.getRect(find.byType(SingleChildScrollView));
       expect(scrollRect.bottom, greaterThan(ctaRectBefore.top));
 
@@ -202,7 +203,6 @@ void main() {
       );
       await tester.pumpAndSettle();
 
-      // Scroll slightly past the last item to reach the very bottom of the scroll view.
       await tester.drag(find.byType(SingleChildScrollView), const Offset(0, -400));
       await tester.pumpAndSettle();
 

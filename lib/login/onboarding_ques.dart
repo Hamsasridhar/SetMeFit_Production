@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 import 'package:supabase_flutter/supabase_flutter.dart';
 import 'package:google_fonts/google_fonts.dart';
+import '../widgets/onboarding_value_stepper.dart';
 import 'pillar_questions.dart';
 import 'dart:math' as math;
 import 'package:intl/intl.dart'; // Add intl to your pubspec.yaml for date formatting
@@ -431,39 +432,43 @@ class _OnboardingFlowState extends State<OnboardingFlow> with TickerProviderStat
 
   Widget _buildFunSlider(String label, String unit, double min, double max,
       double current, Function(double) onChanged, IconData icon) {
-    return Column(
-      crossAxisAlignment: CrossAxisAlignment.start,
-      children: [
-        Row(
-          mainAxisAlignment: MainAxisAlignment.spaceBetween,
-          children: [
-            Row(
-              children: [
-                Icon(icon, color: const Color(0xFFFFB347), size: 20),
-                const SizedBox(width: 8),
-                Text(label, style: const TextStyle(color: Colors.white70, fontSize: 14, fontWeight: FontWeight.bold)),
-              ],
-            ),
-            Text("${current.toInt()} $unit",
-                style: GoogleFonts.poppins(fontSize: 20, fontWeight: FontWeight.w800, color: Colors.white)),
-          ],
-        ),
-        SliderTheme(
-          data: SliderThemeData(
-            trackHeight: 6,
-            thumbShape: const RoundSliderThumbShape(enabledThumbRadius: 12),
-            activeTrackColor: const Color(0xFFFF6B6B),
-            inactiveTrackColor: Colors.white12,
-            thumbColor: const Color(0xFFFFB347),
+    return Container(
+      padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 14),
+      decoration: BoxDecoration(
+        color: Colors.white.withOpacity(0.05),
+        borderRadius: BorderRadius.circular(20),
+        border: Border.all(color: Colors.white12),
+      ),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Row(
+            children: [
+              Icon(icon, color: const Color(0xFFFFB347), size: 20),
+              const SizedBox(width: 8),
+              Text(
+                label,
+                style: const TextStyle(
+                  color: Colors.white70,
+                  fontSize: 14,
+                  fontWeight: FontWeight.bold,
+                ),
+              ),
+            ],
           ),
-          child: Slider(
+          const SizedBox(height: 12),
+          OnboardingValueStepper(
             value: current,
             min: min,
             max: max,
+            step: 1,
+            unit: unit,
+            semanticsPrefix: label,
+            inputKey: ValueKey<String>('onboarding_input_${label.toLowerCase()}'),
             onChanged: onChanged,
           ),
-        ),
-      ],
+        ],
+      ),
     );
   }
 
@@ -694,12 +699,47 @@ class _OnboardingFlowState extends State<OnboardingFlow> with TickerProviderStat
             width: double.infinity,
             height: 56,
             child: ElevatedButton(
-              style: ElevatedButton.styleFrom(
-                backgroundColor: const Color(0xFFFF6B6B),
-                foregroundColor: Colors.white,
-                shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(16)),
+              style: ButtonStyle(
+                backgroundColor: WidgetStateProperty.resolveWith((states) {
+                  if (states.contains(WidgetState.disabled)) {
+                    return Colors.white.withOpacity(0.04);
+                  }
+                  if (states.contains(WidgetState.pressed)) {
+                    return Colors.white.withOpacity(0.16);
+                  }
+                  return Colors.black.withOpacity(0.24);
+                }),
+                foregroundColor: WidgetStateProperty.resolveWith((states) {
+                  if (states.contains(WidgetState.disabled)) {
+                    return Colors.white38;
+                  }
+                  return Colors.white;
+                }),
+                overlayColor:
+                    WidgetStatePropertyAll(Colors.white.withOpacity(0.12)),
+                elevation: const WidgetStatePropertyAll(0),
+                shadowColor: const WidgetStatePropertyAll(Colors.transparent),
+                surfaceTintColor:
+                    const WidgetStatePropertyAll(Colors.transparent),
+                side: WidgetStateProperty.resolveWith((states) {
+                  if (states.contains(WidgetState.disabled)) {
+                    return BorderSide(color: Colors.white.withOpacity(0.12));
+                  }
+                  return BorderSide(
+                    color: Colors.white.withOpacity(0.32),
+                    width: 1.2,
+                  );
+                }),
+                shape: WidgetStatePropertyAll(
+                  RoundedRectangleBorder(
+                    borderRadius: BorderRadius.circular(16),
+                  ),
+                ),
               ),
-              onPressed: onNext,
+              onPressed: () {
+                FocusManager.instance.primaryFocus?.unfocus();
+                onNext();
+              },
               child: Text(
                 isLast ? "LAUNCH GREATNESS!" : "NEXT ADVENTURE →",
                 style: GoogleFonts.poppins(fontSize: 16, fontWeight: FontWeight.w800),

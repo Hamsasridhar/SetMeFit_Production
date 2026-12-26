@@ -103,10 +103,59 @@ class HealthService {
         'health_score': health['health_score']
       }, onConflict: 'id');
 
+      await _syncHbA1c(userId, health['hba1c']);
+
       print("SUCCESS: Profile and Health data synced to user_health_profiles for $userId");
     } catch (e) {
       print("CRITICAL SYNC ERROR: $e");
       rethrow;
+    }
+  }
+
+  /// Syncs optional onboarding HbA1c separately so legacy user_health_profiles
+  /// rows/schemas without the hba1c column remain compatible, while also storing
+  /// the value in medical_vitals for downstream dashboards.
+  Future<void> _syncHbA1c(String userId, dynamic rawHba1c) async {
+    final double? hba1c = rawHba1c is num
+        ? rawHba1c.toDouble()
+        : double.tryParse(rawHba1c?.toString() ?? '');
+    if (hba1c == null) return;
+
+    try {
+      await _supabase
+          .schema('setmefit')
+          .from('user_health_profiles')
+          .update({'hba1c': hba1c})
+          .eq('id', userId);
+    } catch (_) {
+      // Schema may not yet expose hba1c on user_health_profiles.
+    }
+
+    try {
+      final String today = DateTime.now().toIso8601String().split('T')[0];
+      final existing = await _supabase
+          .schema('setmefit')
+          .from('medical_vitals')
+          .select('id')
+          .eq('user_id', userId)
+          .eq('log_date', today)
+          .maybeSingle();
+
+      if (existing != null) {
+        await _supabase.schema('setmefit').from('medical_vitals').update({
+          'hba1c': hba1c,
+          'updated_at': DateTime.now().toIso8601String(),
+        }).eq('id', existing['id']);
+      } else {
+        await _supabase.schema('setmefit').from('medical_vitals').insert({
+          'user_id': userId,
+          'log_date': today,
+          'hba1c': hba1c,
+          'updated_at': DateTime.now().toIso8601String(),
+        });
+      }
+    } catch (_) {
+      // Non-fatal if medical_vitals insert is deferred until later.
     }
   }
 }
