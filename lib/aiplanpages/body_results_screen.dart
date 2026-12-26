@@ -777,6 +777,25 @@ class _BodyResultsScreenState extends State<BodyResultsScreen>
                               end: 0.24,
                               beginOffset: const Offset(0.0, -0.20),
                               child: Row(
+      body: Stack(
+        children: [
+          if (!_showIntro)
+            Container(
+              width: double.infinity,
+              height: double.infinity,
+              decoration: BoxDecoration(
+                gradient: RadialGradient(center: Alignment.center, radius: 1.5, colors: [Colors.grey.shade900, Colors.black]),
+              ),
+              child: SafeArea(
+                bottom: false,
+                child: _isLoading
+                    ? const Center(child: CircularProgressIndicator(color: Colors.orange))
+                    : Stack(
+                        children: [
+                          Positioned.fill(
+                            child: SingleChildScrollView(
+                              padding: const EdgeInsets.only(bottom: 96),
+                              child: Column(
                                 children: [
                                   if (canPop)
                                     IconButton(

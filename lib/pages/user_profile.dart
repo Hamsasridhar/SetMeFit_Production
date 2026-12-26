@@ -1,8 +1,8 @@
 import 'dart:typed_data';
 import 'package:flutter/material.dart';
+import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:image_picker/image_picker.dart';
 import 'package:flutter/cupertino.dart';
-import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'dart:ui';
 import '../login/login_page.dart';
 import '../providers/health_score_engine.dart';
@@ -874,7 +874,14 @@ class _UserProfilePageState extends ConsumerState<UserProfilePage> with TickerPr
     final userBMI = (profile?['bmi'] is num)
         ? (profile!['bmi'] as num).toDouble()
         : double.tryParse(profile?['bmi']?.toString() ?? '') ?? 0.0;
-    final healthScore = profile?['health_score']?.toString() ?? '0';
+    final String storedHealthScore = profile?['health_score']?.toString() ?? '0';
+    final String healthScore = ref.watch(finalScoreProvider).maybeWhen(
+          data: (s) {
+            if (s != null) return s.round().toString();
+            return storedHealthScore == '0' ? '--' : storedHealthScore;
+          },
+          orElse: () => storedHealthScore == '0' ? '--' : storedHealthScore,
+        );
 
     return Column(
       crossAxisAlignment: CrossAxisAlignment.start,
@@ -1607,6 +1614,7 @@ class _UserProfilePageState extends ConsumerState<UserProfilePage> with TickerPr
     final displayNickname = _resolveDisplayNickname(profile);
 
     return SafeArea(
+      bottom: false,
       child: Container(
         color: const Color(0xFF010101), // Background color moved here
         child: Stack(
